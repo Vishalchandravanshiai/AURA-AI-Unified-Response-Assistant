@@ -1,110 +1,209 @@
-# AURA
+# AURA — AI Unified Response Assistant
 
-AURA is a voice-first desktop assistant. Its offline voice path uses Whisper to turn microphone audio into text, Ollama to generate a response with a local language model, and Windows SAPI to read every AURA response aloud. The voice conversation does not need a cloud API.
+AURA is a Windows desktop AI assistant that combines natural-language conversation, voice input, speech output, and controlled computer automation in one modern PySide6 application.
 
-## One-click Windows app
+It can understand requests such as:
 
-AURA is a native PySide6 Windows desktop application. It is not a website and does not need a browser. To build the shareable one-click app, open PowerShell in the project folder and run:
+> “Hey AURA, open Notepad and type my meeting notes.”
+
+AURA plans the request, uses only its registered tools, reports progress, and verifies actions whenever Windows makes verification possible.
+
+## Highlights
+
+- Voice-first interaction with local Whisper transcription.
+- Continuous wake-word mode for “Hello AURA”, “Hey AURA”, “Hello Jarvis”, and “Jarvis”.
+- Local AI mode through Ollama.
+- Explicit opt-in cloud mode through Google Gemini.
+- Windows speech output for every assistant response.
+- Multi-step task execution with tool results passed back to the model.
+- Installed Windows application discovery from Start Menu shortcuts and registered application paths.
+- Safe launching of applications such as Notepad, Chrome, Edge, and other supported installed programs.
+- Target-window tracking before typing or pressing keys.
+- Website opening, browser selection, URL-safe YouTube search, and Gmail opening.
+- Optional screen observation with confirmation before a screenshot is shared with Gemini.
+- Fail-safe desktop controls, confirmation dialogs, and structured error messages.
+- Premium black-and-silver PySide6 interface with an animated AURA orb.
+
+## Safety and privacy
+
+AURA is designed to keep computer actions visible to the user:
+
+- Cloud access is disabled by default.
+- Local Ollama and cloud Gemini are separate modes; AURA does not silently switch between them.
+- API keys are read from the local `.env` file and are never meant to be committed.
+- Screenshot sharing requires confirmation.
+- Browser typing, clicks, form-like key presses, and unverified application paths require confirmation.
+- AURA refuses to type when it cannot identify the intended foreground window.
+- Gmail can be opened, but AURA does not send email automatically.
+- The desktop fail-safe stops automation when the configured safety condition is triggered.
+
+## Requirements
+
+- Windows 10 or Windows 11
+- Python 3.11 or newer
+- A working microphone for voice input
+- Ollama for local AI mode, or a Gemini API key for cloud mode
+- Windows Speech/SAPI voice for offline speech output
+
+## Installation
 
 ```powershell
-.\build_app.ps1
+git clone https://github.com/Vishalchandravanshiai/AURA-AI-Unified-Response-Assistant.git
+cd AURA-AI-Unified-Response-Assistant
+py -3 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+Copy-Item .env.example .env
 ```
 
-When the build finishes, double-click `dist\AURA\AURA.exe`. Keep the `.env` file in that same `dist\AURA` folder so AURA retains your provider, microphone, and voice settings. The first voice request may still download the Whisper model if it has not already been cached on the PC.
+Never commit `.env`. It is ignored by Git.
 
-The executable, taskbar, and AURA window use the included glowing orb icon in `assets\AURA.ico`.
+## Local mode with Ollama
 
-The packaged version also pins its Qt runtime before startup, preventing unrelated Qt installations on Windows from being loaded instead of AURA's bundled desktop runtime.
+Install Ollama, start it, and download the configured model:
 
-## Jarvis-style voice output
+```powershell
+ollama pull qwen3:4b-instruct
+```
 
-Every response is delivered through one central response-delivery layer: AURA displays the message, then queues it for speech on a background worker. This includes normal answers, task results, confirmations, and safe error messages in both the terminal and desktop app.
+Use these settings for a fully local assistant:
 
-By default, AURA uses the installed Windows SAPI voice engine and automatically prefers Microsoft David, Mark, or Guy when one is available. It speaks at 165 words per minute for a deeper, composed profile. This is the recommended Windows setup because it works offline and has no account or network dependency.
+```dotenv
+AURA_PROVIDER=ollama
+AURA_ALLOW_CLOUD=false
+OLLAMA_URL=http://127.0.0.1:11434
+OLLAMA_MODEL=qwen3:4b-instruct
+```
 
-Configure the voice in `.env`:
+Ollama must be running before AURA starts. AURA reports a provider error if the selected local service is unavailable.
+
+## Cloud mode with Gemini
+
+To use Gemini, add a valid Google AI Studio key to `.env` and explicitly enable cloud access:
+
+```dotenv
+AURA_PROVIDER=gemini
+AURA_ALLOW_CLOUD=true
+GEMINI_API_KEY=your_key_here
+GEMINI_MODEL=gemini-flash-latest
+```
+
+Cloud mode is selected only when `AURA_PROVIDER=gemini` and `AURA_ALLOW_CLOUD=true`. Do not share your `.env` file publicly.
+
+## Run AURA
+
+Launch the graphical assistant:
+
+```powershell
+python -m aura.ui_app
+```
+
+Launch the graphical assistant and explicitly start voice mode:
+
+```powershell
+python -m aura.ui_app --voice
+```
+
+Launch the terminal assistant:
+
+```powershell
+python -m aura.app
+```
+
+The PySide6 interface is the main application. The terminal entry point is useful for testing the assistant without the full GUI.
+
+## Voice settings
+
+The default voice configuration is local Windows speech output:
 
 ```dotenv
 AURA_TTS_PROVIDER=local
 AURA_TTS_VOICE=auto
 AURA_TTS_RATE=165
 AURA_TTS_VOLUME=1.0
+AURA_WAKE_WORD_LISTENING=true
+AURA_VOICE_LISTEN_SECONDS=8
+AURA_VOICE_FOLLOW_UP_SECONDS=60
 ```
 
-To see the exact installed Windows voice names, open **Settings → Time & language → Speech → Manage voices**. Set `AURA_TTS_VOICE` to part of an installed voice's name (for example, `Microsoft David`) to force it. If that voice is unavailable, AURA keeps speaking with Windows' default voice instead of becoming silent.
+Click the central orb to start or stop hands-free listening. When wake-word listening is enabled, AURA listens locally for a supported wake word and then transcribes the request. After a successful command, follow-up requests can be spoken without repeating the wake word during the configured follow-up window.
 
-For an optional natural cloud enhancement, install Azure's SDK and configure an Azure Speech resource. Cloud speech is used only when both `AURA_TTS_PROVIDER=azure` (or `auto`) and `AURA_ALLOW_CLOUD=true` are set. If Azure is unavailable, playback automatically falls back to Windows SAPI.
+For an optional Azure neural voice, install its package and configure the Azure key, region, and voice in `.env`. Cloud access must also be explicitly enabled.
 
-```powershell
-.\AURA.venv\Scripts\python.exe -m pip install azure-cognitiveservices-speech
-```
+## Desktop actions
 
-```dotenv
-AURA_ALLOW_CLOUD=true
-AURA_TTS_PROVIDER=azure
-AZURE_SPEECH_KEY=your_azure_speech_key
-AZURE_SPEECH_REGION=your_azure_region
-AZURE_SPEECH_VOICE=en-US-GuyNeural
-```
+AURA exposes an allowlisted tool layer rather than giving the model unrestricted shell access. Registered actions include:
 
-## Offline voice setup (Windows)
+- Discover and open installed Windows applications.
+- Observe the screen after user approval.
+- Move, click, and scroll the mouse.
+- Type into an identified target window.
+- Press safe keyboard keys and shortcuts.
+- Open a website in the default browser or a selected browser.
+- Search YouTube using an encoded query.
+- Open Gmail without sending messages.
+- Wait for an application or website to load.
 
-1. Install [Ollama](https://ollama.com/download) and start it.
-2. In a terminal, download a local chat model. The default is Qwen3 4B Instruct:
-
-   ```powershell
-   ollama pull qwen3:4b-instruct
-   ```
-
-   The model download is about 2.5 GB. Choose a smaller model if your computer has limited memory or storage, then set `OLLAMA_MODEL` in `.env` to the model you downloaded.
-3. In the project folder, install AURA's Python packages into the existing Python 3.11 environment:
-
-   ```powershell
-   .\AURA.venv\Scripts\python.exe -m pip install -r requirements.txt
-   ```
-
-4. Copy `.env.example` to `.env` if you do not already have a `.env`. Set `AURA_PROVIDER=ollama` and leave `AURA_ALLOW_CLOUD=false`.
-5. Start the always-listening voice conversation:
-
-   ```powershell
-   .\AURA.venv\Scripts\python.exe -m aura.app --voice
-   ```
-
-The first Whisper model load may need internet access to download its files. Let it finish once before disconnecting. Ollama must also have the chosen model downloaded already. After both model files are cached, microphone transcription, local AI responses, and speech output run on the computer. Press Ctrl+C to stop listening.
-
-You can also start in text mode and type `/voice` to record a five-second microphone prompt. AURA reads every assistant response aloud, including responses to typed prompts. In text mode, use `/reset` to clear conversation history and `/quit` to exit.
-
-In the PySide6 GUI, click the orb once to enter hands-free listening mode. Say “Hey AURA” or “Jarvis” followed by a command. AURA ignores unrelated speech, executes the command, speaks the response, and returns to listening automatically. Click the orb again to stop hands-free listening.
-
-Hands-free wake-word listening now starts automatically in the desktop app. Say “Hello AURA”, “Hey AURA”, “Hello Jarvis”, or “Jarvis”, followed by your request—for example: “Hello AURA, open Notepad.” Say only the wake word and AURA replies, “At your service. What would you like me to do?” To disable always-listening mode, set `AURA_WAKE_WORD_LISTENING=false` in `.env`; the orb and Voice Mode button can still start it manually.
-
-For the most reliable recognition on Windows, AURA uses CPU INT8 Whisper by default and automatically raises unusually quiet microphone audio before transcription. It uses the Windows default microphone unless `AURA_MIC_DEVICE` is set. Your current Realtek Microphone Array is the default input; if you later need to choose the WASAPI version explicitly, add `AURA_MIC_DEVICE=9` to `.env`.
-
-AURA uses continuous eight-second listening windows and restarts only after each microphone capture ends. Set `AURA_VOICE_LISTEN_SECONDS` between 3 and 30 in `.env` if you prefer a longer command window.
-
-After a successful “Hello AURA” command, AURA keeps a 60-second conversation window open. During that time, follow-up commands are sent directly without repeating the wake word. Set `AURA_VOICE_FOLLOW_UP_SECONDS` between 10 and 300 to adjust this. After it expires, say the wake word again.
-
-## Provider settings
-
-- `AURA_PROVIDER=ollama` uses the local Ollama server and is the default. It never falls back to a cloud model.
-- `AURA_PROVIDER=auto` currently also uses local Ollama only.
-- `AURA_PROVIDER=gemini` uses Gemini only when `AURA_ALLOW_CLOUD=true` and a valid `GEMINI_API_KEY` is configured.
-- `AURA_PROVIDER=offline` gives a fixed setup message and does not run an AI model.
-
-Set `OLLAMA_URL` and `OLLAMA_MODEL` in `.env` to match your Ollama setup. AURA does not download models automatically.
-
-## Application discovery and desktop safety
-
-AURA discovers desktop applications from Start Menu shortcuts, Windows App Paths registrations, and the built-in Notepad path. It launches only a resolved existing `.exe`; it does not search the whole disk or launch scripts, archives, or installers. If a name matches multiple applications or multiple windows, AURA asks you to choose. Shortcuts that point outside common installation folders require confirmation. Store-only applications without a supported executable shortcut may not appear.
-
-You can add explicit aliases in `.env` using a JSON object. Values can be another installed application name or an exact executable path. For example:
+If an application is not discovered automatically, add a trusted alias in `.env`:
 
 ```dotenv
 AURA_APPLICATION_ALIASES={"my editor":"C:\\Program Files\\Editor\\Editor.exe","browser":"Google Chrome"}
 ```
 
-Before typing, AURA must identify and focus the intended window and checks focus while sending input. It reads back text from supported Notepad edit controls when Windows exposes it. Other applications may report that keystrokes were sent while the resulting document state remains unverified. AURA does not repeat typing just because readback is unavailable. If focus or window identity is uncertain, it stops and asks you to focus or choose the intended window.
+Only add paths you trust.
 
-The screen-observation feature can send a screenshot to Gemini after confirmation; keep cloud disabled for fully offline use. Speech output runs through one background queue, and AURA tracks when queued playback finishes. The speech recognizer uses five-second recording windows; voice mode returns to idle after each recording, so click the microphone/orb again for another interaction.
+## Project structure
 
-`main.py` remains a standalone speech-recognition prototype. The integrated assistant is `aura.app`.
+```text
+AURA/
+├── aura/
+│   ├── agent.py              # Multi-step reasoning and tool orchestration
+│   ├── app.py                # Terminal assistant entry point
+│   ├── applications.py       # Installed Windows application discovery
+│   ├── config.py             # Environment settings and validation
+│   ├── desktop.py            # Windows focus, keyboard, mouse, and screen control
+│   ├── providers.py          # Ollama, Gemini, and offline providers
+│   ├── speech.py             # Whisper input and queued speech output
+│   ├── tool_registry.py      # Validated computer-use tools
+│   └── ui/                   # PySide6 window, theme, workers, and orb
+├── assets/                   # AURA icon and orb artwork
+├── tests/                    # Unit and integration tests
+├── main.py                  # Standalone speech prototype
+├── requirements.txt
+├── requirements-build.txt
+├── build_app.ps1             # Windows packaging script
+└── .env.example              # Safe configuration template
+```
+
+## Testing
+
+```powershell
+python -m pytest -q
+```
+
+The tests cover provider selection, configuration validation, speech delivery, application discovery, desktop safety checks, agent tools, and UI behavior.
+
+## Build a Windows application
+
+```powershell
+.\build_app.ps1
+```
+
+The packaged application is created under `dist\AURA`. Keep the required configuration beside the executable and review the generated build before distributing it.
+
+## Limitations
+
+- Browser page contents are not generally read back after opening a URL.
+- Verification depends on what Windows exposes for the target application. Notepad text can be read back in supported cases; other applications may only confirm that keystrokes were sent.
+- Store-only applications without a supported executable shortcut may not be discoverable.
+- Whisper may download its model the first time it is used.
+- AURA is a desktop automation project, not a general-purpose unrestricted shell agent.
+
+## License
+
+Add the project license before distributing AURA publicly. Until a license is added, the repository should be treated as source-available rather than automatically open source.
+
+## Author
+
+Vishal Chandravanshi
