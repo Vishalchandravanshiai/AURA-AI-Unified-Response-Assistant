@@ -3,4 +3,11 @@ __pycache__/
 *.pyc
 .env
 .env.*
+!.env.example
 .vscode/
+build/
+dist/
+*.spec
+work/
+*_live_ui.png
+*_Project_Report*.docx

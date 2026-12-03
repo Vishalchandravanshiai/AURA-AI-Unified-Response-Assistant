@@ -1,0 +1,2 @@
+# Windows desktop packaging tools. Install only when building AURA.exe.
+pyinstaller>=6.10,<7.0
